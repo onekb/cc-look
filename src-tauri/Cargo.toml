@@ -1,0 +1,42 @@
+[package]
+name = "cc-look"
+version = "2.0.0-beta.1"
+description = "CC Look v2 - Multi-Agent Telemetry Console & Desktop HUD"
+authors = ["CC Look Team"]
+edition = "2021"
+default-run = "cc-look"
+
+[lib]
+name = "cc_look_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "cc-look"
+path = "src/main.rs"
+
+[[bin]]
+name = "cclook-hook"
+path = "src/bin/cclook-hook.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
+axum = "0.8"
+rusqlite = { version = "0.34", features = ["bundled"] }
+notify = "8"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+futures-util = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+thiserror = "2"

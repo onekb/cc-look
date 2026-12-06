@@ -1,9 +1,106 @@
-<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <!-- 放大镜外框（正方形内居中圆形） -->
-  <circle cx="50" cy="50" r="40" fill="none" stroke="#333333" stroke-width="2"/>
-  <!-- 放大镜手柄 -->
-  <line x1="70" y1="70" x2="85" y2="85" stroke="#333333" stroke-width="2"/>
-  <!-- 内部双 C（黄色高亮） -->
-  <path d="M40 50 C40 40 48 32 58 32 C68 32 76 40 76 50 C76 60 68 68 58 68 C48 68 40 60 40 50 Z" fill="#FFD166" opacity="0.8"/>
-  <path d="M48 50 C48 44 52 38 58 38 C64 38 68 44 68 50 C68 56 64 62 58 62 C52 62 48 56 48 50 Z" fill="#333333"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- Obsidian Squircle Base -->
+    <linearGradient id="bgGrad" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D222C"/>
+      <stop offset="48%" stop-color="#101319"/>
+      <stop offset="100%" stop-color="#080A0E"/>
+    </linearGradient>
+
+    <!-- Subtle top-center ambient amber glow -->
+    <radialGradient id="topGlow" cx="256" cy="110" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#F59E0B" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Glass edge bevel highlight -->
+    <linearGradient id="edgeBevel" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+
+    <!-- Metallic silver-white arcs (Dual-C Aperture) -->
+    <linearGradient id="arcLeft" x1="120" y1="140" x2="220" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="55%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+
+    <linearGradient id="arcRight" x1="392" y1="140" x2="292" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="55%" stop-color="#CBD5E1"/>
+      <stop offset="100%" stop-color="#94A3B8"/>
+    </linearGradient>
+
+    <!-- Signal Amber Iris Core -->
+    <radialGradient id="amberHalo" cx="256" cy="256" r="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="amberCore" x1="214" y1="206" x2="298" y2="306" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="45%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#B45309"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Main macOS Squircle Base -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bgGrad)"/>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#topGlow)"/>
+  <rect x="25.5" y="25.5" width="461" height="461" rx="106.5" stroke="url(#edgeBevel)" stroke-width="3"/>
+
+  <!-- Subtle Telemetry Radar Ring -->
+  <circle cx="256" cy="256" r="168" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="2" stroke-dasharray="6 10"/>
+  <circle cx="256" cy="256" r="126" stroke="#F59E0B" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <!-- Dual-C Optical Aperture (Forms "C" + mirrored "C" framing the eye) -->
+  <!-- Outer Left C Arc -->
+  <path
+    d="M 218 134 A 128 128 0 0 0 218 378"
+    stroke="url(#arcLeft)"
+    stroke-width="28"
+    stroke-linecap="round"
+  />
+  <!-- Outer Right Mirrored C Arc -->
+  <path
+    d="M 294 134 A 128 128 0 0 1 294 378"
+    stroke="url(#arcRight)"
+    stroke-width="28"
+    stroke-linecap="round"
+  />
+
+  <!-- Inner Precision Accent Brackets (Subtle HUD Viewfinder) -->
+  <path
+    d="M 228 184 A 78 78 0 0 0 228 328"
+    stroke="#F59E0B"
+    stroke-opacity="0.55"
+    stroke-width="8"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 284 184 A 78 78 0 0 1 284 328"
+    stroke="#F59E0B"
+    stroke-opacity="0.55"
+    stroke-width="8"
+    stroke-linecap="round"
+  />
+
+  <!-- Amber Core Glow & Lens -->
+  <circle cx="256" cy="256" r="108" fill="url(#amberHalo)"/>
+  <circle cx="256" cy="256" r="46" fill="url(#amberCore)"/>
+
+  <!-- Inner Obsidian Pupil -->
+  <circle cx="256" cy="256" r="19" fill="#0B0D11"/>
+
+  <!-- Crisp Specular Lens Highlights -->
+  <circle cx="271" cy="241" r="7.5" fill="#FFFBEB" fill-opacity="0.95"/>
+  <circle cx="243" cy="268" r="3.5" fill="#FEF3C7" fill-opacity="0.6"/>
+
+  <!-- Telemetry Live Signal Dot (Top Right) -->
+  <circle cx="384" cy="128" r="14" fill="#10B981" fill-opacity="0.22"/>
+  <circle cx="384" cy="128" r="7" fill="#34D399"/>
 </svg>
