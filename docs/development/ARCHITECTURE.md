@@ -7,6 +7,7 @@ CC Look v2 彻底放弃了 v1 的 HTTPS MITM 代理与自签名 CA 证书路线�
 1. **官方 Hooks（毫秒级生命周期状态）**：通过各 Agent 官方 `hooks.json` / `settings.json` 推送 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`PermissionRequest`、`Stop` 等事件。
 2. **本地会话增量监听（File Watcher）**：使用 Rust `notify` crate + 按文件 `byte_offset` 增量读取 JSONL，补齐完整 Thinking、正文回答、工具输出与 Token / Cache 指标。
 3. **原生事件流（OpenCode SSE / Plugin）**：直连 OpenCode 官方 Plugin Event Bus 与本地 `/event` SSE 流，实现零代理真·逐字流式。
+4. **Antigravity LS 实时流（外挂注入）**：直连 Antigravity `language_server` 在 loopback 上的 Connect-RPC 服务（地址与 CSRF 令牌来自 `~/.gemini/antigravity/daemon/hub_*.json`），订阅 `StreamAgentStateUpdates`，拿到与 IDE 渲染同源的会话状态流——**后台会话也能逐字**，无需 MITM / CA 证书 / 辅助功能权限。详见 `docs/technical/INGEST.md` §1.4。
 
 ## 2. 技术栈
 
@@ -28,10 +29,10 @@ cc-look/
 │   ├── types/telemetry.ts            # 前后端对齐的数据类型与视觉元数据
 │   ├── lib/api.ts                    # Tauri invoke / listen 封装
 │   ├── stores/telemetry.ts           # 全局 Zustand 状态与根级事件订阅
-│   ├── components/                   # AgentBadge, TimelineView 等可复用组件
+│   ├── components/                   # AgentBadge, TimelineView, TypewriterText 等可复用组件
 │   └── windows/
 │       ├── main/                     # 主控制台（LiveMonitor / Adapters / Analytics / Settings）
-│       └── hud/                      # 桌面浮窗（HudApp + 自适应平滑打字机 TypewriterText）
+│       └── hud/                      # 桌面浮窗（HudApp，打字机复用 components/TypewriterText）
 └── src-tauri/                        # Rust 核心
     ├── src/
     │   ├── main.rs / lib.rs          # Tauri 初始化、窗口、系统托盘
@@ -39,10 +40,12 @@ cc-look/
     │   ├── core/
     │   │   ├── event.rs              # 统一 AgentEvent / Session / HUD 数据模型
     │   │   └── session.rs            # TelemetryHub 状态机、通知与 HUD 调度
-    │   ├── ingest/
-    │   │   ├── server.rs             # axum 本地旁路 HTTP 接收器（默认 :5055）
-    │   │   ├── watcher.rs            # notify 文件增量 tail 监听器
-    │   │   └── opencode_sse.rs       # OpenCode 原生 SSE 订阅器
+│   ├── ingest/
+│   │   ├── server.rs             # axum 本地旁路 HTTP 接收器（默认 :5055）
+│   │   ├── watcher.rs            # notify 文件增量 tail 监听器
+│   │   ├── opencode_sse.rs       # OpenCode 原生 SSE 订阅器
+│   │   ├── antigravity_live.rs   # Antigravity LS 实时流订阅器（发现 + 多会话订阅）
+│   │   └── connect_client.rs     # 手搓 Connect-RPC (connect+json) loopback 客户端
     │   ├── adapters/                 # 插件化 AgentAdapter Trait
     │   │   ├── claude.rs             # Claude Code
     │   │   ├── codex.rs              # Codex CLI

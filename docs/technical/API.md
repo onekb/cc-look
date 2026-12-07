@@ -26,3 +26,23 @@
 |-----------|---------|------|
 | `telemetry:hud-update` | `HudCardSnapshot[]` | 活跃 HUD 卡片快照列表实时推送 |
 | `telemetry:event` | `AgentEvent` | 单条归一化 Agent 事件推送 |
+
+## 3. 数据模型增量字段
+
+### `AgentEvent.deltaKey`
+`string | null`。把属于同一条上游消息的 delta 归组（Antigravity 为 `messageId`），便于前端区分交织的多路流；也是将来接 token 级通道的接缝。`isDelta = true` 的事件不落库，只走 `telemetry:event` → HUD `isNativeStream` → 即时渲染。
+
+### `AdapterStatus`（`list_adapters`）
+在原有 `detected` / `hookInstalled` / `watcherActive` / `streamMode` / `capabilities` 之外，新增 Antigravity 专属的实时流健康度：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `liveStreamActive` | `boolean` | LS 实时流是否已连上（发现到 hub 即 true） |
+| `liveStreamEndpoint` | `string \| null` | 当前存活的 `http://127.0.0.1:<port>` |
+| `liveStreamConversations` | `number` | 正在订阅的会话路数 |
+| `liveStreamError` | `string \| null` | 最近一次发现/枚举错误 |
+
+### `AppSettings`（`get_settings` / `save_settings`）
+新增 `antigravityLiveStream: boolean`（默认 `true`）与 `antigravityLsAddress: string`（默认空 = 自动发现 `~/.gemini/antigravity/daemon/hub_*.json`）。
+
+> `AppSettings` 带 `#[serde(default)]`，因此旧库中缺少新字段的 `app_settings` JSON 会补默认值而不会解析失败、把用户其余设置一并打回默认。`AdapterStatus` 只出不入（Rust → 前端），全字段构造即可。

@@ -7,6 +7,22 @@
 
 ---
 
+## [Unreleased]
+
+### 新增
+- **Antigravity 实时流（第三条采集路线 / 「外挂注入」）**：直连 `language_server` 在 loopback 上的 Connect-RPC 服务，订阅 `StreamAgentStateUpdates`，正文与 Thinking 在生成当下即逐批推送到 HUD 与主窗口时间线（实测 ~100 字符 / ~180ms，与 IDE 渲染同源）。**后台、未打开、子代理会话同样覆盖**，无需 MITM / CA 证书 / 辅助功能权限。
+  - 新增 `src-tauri/src/ingest/connect_client.rs`：手搓 Connect `connect+json` 信封客户端（未引入 `tonic`/`prost`），同时支持流式 RPC 的 envelope 编码与 REST 风格 RPC 的 plain JSON。
+  - 新增 `src-tauri/src/ingest/antigravity_live.rs`：`daemon/hub_*.json` 发现 + 令牌轮转重读 + 多会话订阅 supervisor（运行中优先、封顶 20 路、退避重连）+ 流字段 → `AgentEvent` 映射。
+  - `AgentEvent.deltaKey`：按上游 `messageId` 归组 delta，为将来接 token 级通道预留接缝。
+  - 主窗口时间线新增 in-flight 流式块（`streaming` 标记）与自动跟随滚动；`TypewriterText` 上移至 `src/components/` 供主窗口与 HUD 共用。
+  - 设置页新增「Antigravity 实时流」开关与「Antigravity LS 地址」手动覆盖；Adapters 页显示实时流端点、订阅会话数与最近错误。
+
+### 优化
+- `TelemetryHub` 增加跨源去重窗口（文本/工具 3s、Usage/SessionEnd 10s），避免三层并存时同一次工具调用被重复计数。
+- `AppSettings` 补 `#[serde(default)]`，旧库缺少新字段时回落默认值而非整体失效。
+
+---
+
 ## [1.3.11] - 2026-04-28
 
 ### 修复

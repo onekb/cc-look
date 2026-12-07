@@ -22,8 +22,9 @@
 - `agent TEXT NOT NULL`, `kind TEXT NOT NULL`
 - `content TEXT`, `tool_name TEXT`, `tool_call_id TEXT`, `is_error INTEGER`
 - `model TEXT`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`
-- `source TEXT NOT NULL` (`hook` / `transcript` / `sse` / `plugin` / `demo`)
+- `source TEXT NOT NULL` (`hook` / `transcript` / `sse` / `agy-live` / `plugin` / `demo`)
 - `timestamp INTEGER NOT NULL`
+- 注：`isDelta = true` 的流式增量事件**不落库**（只经 `telemetry:event` 推给前端），所以表里没有 `delta_key` 列；落盘后的完整文本由 `transcript` / `hook` 源补齐。
 
 ### 3. `settings`（键值配置表）
 - `key TEXT PRIMARY KEY`
