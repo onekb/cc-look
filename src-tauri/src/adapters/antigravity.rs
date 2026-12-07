@@ -21,11 +21,18 @@ impl AgentAdapter for AntigravityAdapter {
     }
 
     fn stream_mode(&self) -> &'static str {
-        "Hooks + Transcript 增量"
+        "Hooks + Transcript + LS 实时流"
     }
 
     fn capabilities(&self) -> Vec<&'static str> {
-        vec!["Thinking", "回答", "工具调用 & 结果", "实时阶段 Focus", "Token & Cache"]
+        vec![
+            "Thinking",
+            "回答",
+            "工具调用 & 结果",
+            "实时阶段 Focus",
+            "Token & Cache",
+            "逐字流式（LS chunk 流）",
+        ]
     }
 
     fn config_path(&self) -> PathBuf {
@@ -226,12 +233,25 @@ impl AgentAdapter for AntigravityAdapter {
             return Vec::new();
         };
 
-        // Extract conversation id from .../<conv-id>/.system_generated/logs/transcript.jsonl
+        // Conversation id = the directory directly under `brain/`. It has to be
+        // located structurally, because logs live at two depths:
+        //   .../<conv>/.system_generated/logs/transcript.jsonl
+        //   .../<conv>/.system_generated/logs/chunks/transcript/00000000.jsonl
+        // A positional `nth(3)` would yield "logs" for the chunk files and spawn
+        // a bogus `agy:logs` session that then absorbs the real one.
         let conv_id = file_path
             .ancestors()
-            .nth(3)
+            .find(|p| p.file_name().and_then(|n| n.to_str()) == Some(".system_generated"))
+            .and_then(|p| p.parent())
             .and_then(|p| p.file_name())
             .and_then(|n| n.to_str())
+            .or_else(|| {
+                file_path
+                    .ancestors()
+                    .nth(3)
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str())
+            })
             .unwrap_or("live");
         let session_id = format!("agy:{conv_id}");
 
@@ -409,7 +429,7 @@ impl AgentAdapter for AntigravityAdapter {
     }
 }
 
-fn extract_user_request(raw: &str) -> String {
+pub(crate) fn extract_user_request(raw: &str) -> String {
     if let (Some(start), Some(end)) = (raw.find("<USER_REQUEST>"), raw.find("</USER_REQUEST>")) {
         let inner = &raw[start + "<USER_REQUEST>".len()..end];
         let trimmed = inner.trim();
@@ -420,7 +440,7 @@ fn extract_user_request(raw: &str) -> String {
     raw.trim().to_string()
 }
 
-fn unquote_arg(s: &str) -> String {
+pub(crate) fn unquote_arg(s: &str) -> String {
     let trimmed = s.trim();
     if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
         serde_json::from_str::<String>(trimmed).unwrap_or_else(|_| trimmed[1..trimmed.len() - 1].to_string())
@@ -429,7 +449,7 @@ fn unquote_arg(s: &str) -> String {
     }
 }
 
-fn summarize_tool_args(tool_name: Option<&str>, args: &Value) -> String {
+pub(crate) fn summarize_tool_args(tool_name: Option<&str>, args: &Value) -> String {
     if let Some(obj) = args.as_object() {
         for key in ["CommandLine", "command", "cmd", "query", "Path", "file_path", "path", "toolSummary"] {
             if let Some(v) = obj.get(key).and_then(|v| v.as_str()) {
@@ -446,7 +466,7 @@ fn summarize_tool_args(tool_name: Option<&str>, args: &Value) -> String {
     truncate_preview(args, 600)
 }
 
-fn clean_tool_output(raw: &str) -> String {
+pub(crate) fn clean_tool_output(raw: &str) -> String {
     raw.lines()
         .filter(|l| {
             let t = l.trim();

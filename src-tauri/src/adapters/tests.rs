@@ -112,6 +112,30 @@ fn parses_codex_and_antigravity_events() {
 }
 
 #[test]
+fn antigravity_chunk_files_resolve_to_the_same_conversation() {
+    // `logs/chunks/transcript/00000000.jsonl` sits one level deeper than
+    // `logs/transcript.jsonl`; both must map to `agy:conv-42`, never `agy:logs`.
+    let line = json!({
+        "step_index": 1,
+        "source": "MODEL",
+        "type": "PLANNER_RESPONSE",
+        "model": "gemini-4-neon-high",
+        "content": "Updated the adapter."
+    })
+    .to_string();
+
+    for path in [
+        "/Users/me/.gemini/antigravity/brain/conv-42/.system_generated/logs/transcript.jsonl",
+        "/Users/me/.gemini/antigravity/brain/conv-42/.system_generated/logs/chunks/transcript/00000000.jsonl",
+        "/Users/me/.gemini/antigravity/brain/conv-42/.system_generated/logs/chunks/transcript_full/00000000.jsonl",
+    ] {
+        let events = parse_transcript_line(AgentKind::Antigravity, Path::new(path), &line);
+        assert_eq!(events.len(), 1, "expected one event for {path}");
+        assert_eq!(events[0].session_id, "agy:conv-42", "wrong id for {path}");
+    }
+}
+
+#[test]
 fn sqlite_wal_storage_roundtrip() {
     let temp_dir = std::env::temp_dir().join(format!("cclook-test-{}", uuid::Uuid::new_v4()));
     let storage = Storage::new(temp_dir.clone()).expect("init sqlite");
