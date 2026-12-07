@@ -332,6 +332,7 @@ impl Storage {
                     tool_name: row.get(5)?,
                     tool_call_id: row.get(6)?,
                     is_delta: false,
+                    delta_key: None,
                     is_error: is_err != 0,
                     model: row.get(8)?,
                     input_tokens: row.get(9)?,

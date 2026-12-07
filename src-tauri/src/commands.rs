@@ -10,6 +10,7 @@ use crate::core::event::{
     SessionDetail, SessionSummary,
 };
 use crate::core::session::TelemetryHub;
+use crate::ingest::antigravity_live::AntigravityLiveStatus;
 use crate::ingest::watcher::TranscriptWatcher;
 use crate::storage::Storage;
 
@@ -17,6 +18,14 @@ pub struct AppState {
     pub storage: Arc<Storage>,
     pub hub: Arc<TelemetryHub>,
     pub watcher: Mutex<Option<TranscriptWatcher>>,
+    /// Live snapshot of the Antigravity language-server stream supervisor.
+    pub agy_live: Arc<Mutex<AntigravityLiveStatus>>,
+}
+
+/// Snapshot the adapter list plus the Antigravity live-stream status.
+fn adapter_statuses(state: &AppState, watcher: Option<&TranscriptWatcher>) -> Vec<AdapterStatus> {
+    let live = state.agy_live.lock().ok().map(|guard| guard.clone());
+    adapters::list_adapter_statuses(watcher, live.as_ref())
 }
 
 #[tauri::command]
@@ -50,7 +59,7 @@ pub fn save_settings(
 #[tauri::command]
 pub fn list_adapters(state: State<'_, AppState>) -> Vec<AdapterStatus> {
     let guard = state.watcher.lock().unwrap();
-    adapters::list_adapter_statuses(guard.as_ref())
+    adapter_statuses(&state, guard.as_ref())
 }
 
 #[tauri::command]
@@ -66,7 +75,7 @@ pub fn install_adapter_hook(
     // Restart watcher to pick up any newly created config/session directories
     let mut guard = state.watcher.lock().unwrap();
     *guard = Some(TranscriptWatcher::start(Arc::clone(&state.hub)));
-    let list = adapters::list_adapter_statuses(guard.as_ref());
+    let list = adapter_statuses(&state, guard.as_ref());
     list.into_iter()
         .find(|s| s.agent == agent)
         .ok_or_else(|| "Adapter not found".to_string())
@@ -80,7 +89,7 @@ pub fn uninstall_adapter_hook(
     let adapter = adapters::get_adapter(agent);
     adapter.uninstall_hook()?;
     let guard = state.watcher.lock().unwrap();
-    let list = adapters::list_adapter_statuses(guard.as_ref());
+    let list = adapter_statuses(&state, guard.as_ref());
     list.into_iter()
         .find(|s| s.agent == agent)
         .ok_or_else(|| "Adapter not found".to_string())

@@ -15,6 +15,7 @@ use tauri_plugin_autostart::MacosLauncher;
 
 use crate::commands::AppState;
 use crate::core::session::TelemetryHub;
+use crate::ingest::antigravity_live::spawn_antigravity_live_listener;
 use crate::ingest::opencode_sse::spawn_opencode_sse_listener;
 use crate::ingest::server::spawn_ingest_server;
 use crate::ingest::watcher::TranscriptWatcher;
@@ -76,6 +77,9 @@ pub fn run() {
             // Start OpenCode native SSE subscriber
             spawn_opencode_sse_listener(Arc::clone(&storage), Arc::clone(&hub));
 
+            // Start the Antigravity language-server live stream subscriber
+            let agy_live = spawn_antigravity_live_listener(Arc::clone(&storage), Arc::clone(&hub));
+
             // Setup system tray
             setup_tray(app.handle())?;
 
@@ -83,6 +87,7 @@ pub fn run() {
                 storage,
                 hub,
                 watcher: Mutex::new(Some(watcher)),
+                agy_live,
             });
 
             Ok(())

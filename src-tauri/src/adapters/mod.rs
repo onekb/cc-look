@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use crate::core::event::{AdapterStatus, AgentEvent, AgentKind};
+use crate::ingest::antigravity_live::AntigravityLiveStatus;
 use crate::ingest::watcher::TranscriptWatcher;
 
 pub trait AgentAdapter: Send + Sync {
@@ -50,11 +51,33 @@ pub fn get_adapter(kind: AgentKind) -> Box<dyn AgentAdapter> {
     }
 }
 
-pub fn list_adapter_statuses(watcher: Option<&TranscriptWatcher>) -> Vec<AdapterStatus> {
+pub fn list_adapter_statuses(
+    watcher: Option<&TranscriptWatcher>,
+    live: Option<&AntigravityLiveStatus>,
+) -> Vec<AdapterStatus> {
     all_adapters()
         .into_iter()
         .map(|a| {
             let kind = a.kind();
+            let (live_active, live_endpoint, live_conversations, live_error) =
+                if kind == AgentKind::Antigravity {
+                    let endpoint = live
+                        .map(|s| {
+                            s.hubs
+                                .iter()
+                                .find(|h| h.alive)
+                                .map(|h| format!("http://127.0.0.1:{}", h.port))
+                        })
+                        .flatten();
+                    (
+                        live.map(|s| !s.hubs.is_empty()).unwrap_or(false),
+                        endpoint,
+                        live.map(|s| s.subscribed).unwrap_or(0),
+                        live.and_then(|s| s.last_error.clone()),
+                    )
+                } else {
+                    (false, None, 0, None)
+                };
             AdapterStatus {
                 agent: kind,
                 name: kind.display_name().to_string(),
@@ -74,6 +97,10 @@ pub fn list_adapter_statuses(watcher: Option<&TranscriptWatcher>) -> Vec<Adapter
                     .into_iter()
                     .map(|s| s.to_string())
                     .collect(),
+                live_stream_active: live_active,
+                live_stream_endpoint: live_endpoint,
+                live_stream_conversations: live_conversations,
+                live_stream_error: live_error,
             }
         })
         .collect()

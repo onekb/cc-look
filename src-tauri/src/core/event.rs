@@ -153,6 +153,10 @@ pub struct AgentEvent {
     pub tool_name: Option<String>,
     pub tool_call_id: Option<String>,
     pub is_delta: bool,
+    /// Groups deltas that belong to the same upstream message (Antigravity's
+    /// `messageId`, …) so consumers can keep interleaved streams apart. Also the
+    /// seam a future token-level producer would fill in.
+    pub delta_key: Option<String>,
     pub is_error: bool,
     pub model: Option<String>,
     pub input_tokens: Option<i64>,
@@ -175,6 +179,7 @@ impl AgentEvent {
             tool_name: None,
             tool_call_id: None,
             is_delta: false,
+            delta_key: None,
             is_error: false,
             model: None,
             input_tokens: None,
@@ -238,7 +243,7 @@ pub struct HudCardSnapshot {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
     pub theme: String,
     pub ingest_port: u16,
@@ -252,6 +257,12 @@ pub struct AppSettings {
     pub auto_start: bool,
     pub minimize_to_tray: bool,
     pub opencode_server_url: String,
+    /// Subscribe to Antigravity's local language-server state stream (the
+    /// "live bus" route) for true typewriter output.
+    pub antigravity_live_stream: bool,
+    /// Manual override for the language server, e.g. `http://127.0.0.1:64503`.
+    /// Empty means auto-discover from `~/.gemini/antigravity/daemon/hub_*.json`.
+    pub antigravity_ls_address: String,
 }
 
 impl Default for AppSettings {
@@ -269,6 +280,8 @@ impl Default for AppSettings {
             auto_start: false,
             minimize_to_tray: true,
             opencode_server_url: "http://127.0.0.1:4096".to_string(),
+            antigravity_live_stream: true,
+            antigravity_ls_address: String::new(),
         }
     }
 }
@@ -286,6 +299,11 @@ pub struct AdapterStatus {
     pub config_path: String,
     pub watch_paths: Vec<String>,
     pub capabilities: Vec<String>,
+    /// Antigravity only: whether the language-server live stream is connected.
+    pub live_stream_active: bool,
+    pub live_stream_endpoint: Option<String>,
+    pub live_stream_conversations: usize,
+    pub live_stream_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

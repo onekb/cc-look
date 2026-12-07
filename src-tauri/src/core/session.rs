@@ -21,6 +21,10 @@ pub struct TelemetryHub {
     active: RwLock<HashMap<String, ActiveSessionState>>,
     aliases: RwLock<HashMap<String, String>>,
     hud_pinned: RwLock<bool>,
+    /// Cross-source duplicate filter: `fingerprint -> last seen timestamp (ms)`.
+    /// The same tool call / usage line can reach the hub from the live stream,
+    /// the hook shim and the transcript watcher within seconds of each other.
+    dedup: RwLock<HashMap<String, i64>>,
 }
 
 impl TelemetryHub {
@@ -31,6 +35,7 @@ impl TelemetryHub {
             active: RwLock::new(HashMap::new()),
             aliases: RwLock::new(HashMap::new()),
             hud_pinned: RwLock::new(false),
+            dedup: RwLock::new(HashMap::new()),
         });
 
         // Start background reaper to auto-hide finished HUD cards
@@ -93,6 +98,12 @@ impl TelemetryHub {
 
         // Resolve dual-source session aliases so Hook events and Transcript events merge into ONE card
         let merged_ephemeral_id = self.canonicalize_session_id(&mut event);
+
+        // Drop cross-source duplicates: with the Antigravity live stream online,
+        // one tool call / usage line can arrive from three sources at once.
+        if self.is_duplicate(&event) {
+            return;
+        }
 
         let settings = self.storage.get_settings();
         let project_name = event
@@ -394,6 +405,43 @@ impl TelemetryHub {
         }
     }
 
+    /// True when an equivalent event was already ingested moments ago.
+    ///
+    /// Text/tool events dedupe within 3s, usage and session-end within 10s —
+    /// long enough to collapse the live stream / hook / transcript triple, short
+    /// enough to let a genuinely repeated tool call through.
+    fn is_duplicate(&self, event: &AgentEvent) -> bool {
+        let ttl_ms: i64 = match event.kind {
+            EventKind::Usage | EventKind::SessionEnd => 10_000,
+            _ => 3_000,
+        };
+
+        let key = format!(
+            "{}|{}|{}|{}|{}|{}|{}|{}",
+            event.agent.as_str(),
+            event.session_id,
+            event.kind.as_str(),
+            event.tool_name.as_deref().unwrap_or(""),
+            event.delta_key.as_deref().unwrap_or(""),
+            content_fingerprint(event.content.as_deref().unwrap_or("")),
+            event.input_tokens.unwrap_or(0),
+            event.output_tokens.unwrap_or(0),
+        );
+
+        let now = event.timestamp;
+        let mut guard = self.dedup.write().unwrap();
+        if let Some(&seen_at) = guard.get(&key) {
+            if now - seen_at < ttl_ms {
+                return true;
+            }
+        }
+        guard.insert(key, now);
+        if guard.len() > 512 {
+            guard.retain(|_, seen_at| now - *seen_at < 30_000);
+        }
+        false
+    }
+
     fn canonicalize_session_id(&self, event: &mut AgentEvent) -> Option<String> {
         let is_live_fallback = event.session_id.ends_with(":live");
 
@@ -567,4 +615,14 @@ fn trim_tail_chars(s: &mut String, max_chars: usize) {
             s.drain(..idx);
         }
     }
+}
+
+/// Cheap content fingerprint for the dedup window: length plus head and tail,
+/// so two sources reporting the same payload collide without hashing.
+fn content_fingerprint(content: &str) -> String {
+    let chars: Vec<char> = content.chars().collect();
+    let head: String = chars.iter().take(32).collect();
+    let tail_start = chars.len().saturating_sub(32);
+    let tail: String = chars[tail_start..].iter().collect();
+    format!("{}#{head}#{tail}", chars.len())
 }
