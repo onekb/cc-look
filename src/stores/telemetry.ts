@@ -2,10 +2,12 @@ import { create } from 'zustand'
 import { api } from '@/lib/api'
 import type {
   AdapterStatus,
+  AgentEvent,
   AgentKind,
   AppSettings,
   DashboardStats,
   HudCardSnapshot,
+  LiveTail,
   SessionDetail,
   SessionSummary,
 } from '@/types/telemetry'
@@ -16,6 +18,8 @@ interface TelemetryStore {
   sessions: SessionSummary[]
   selectedSessionId: string | null
   selectedDetail: SessionDetail | null
+  /** Ephemeral tail of a native stream for the selected session (deltas only). */
+  liveTail: LiveTail | null
   hudCards: HudCardSnapshot[]
   stats: DashboardStats | null
   agentFilter: AgentKind | null
@@ -46,6 +50,7 @@ export const useTelemetryStore = create<TelemetryStore>((set, get) => ({
   sessions: [],
   selectedSessionId: null,
   selectedDetail: null,
+  liveTail: null,
   hudCards: [],
   stats: null,
   agentFilter: null,
@@ -93,8 +98,17 @@ export const useTelemetryStore = create<TelemetryStore>((set, get) => ({
 
     const unlistenEvent = await api.onTelemetryEvent((ev) => {
       if (!ev.isDelta) {
+        // A landed full event supersedes the ephemeral tail for that session.
+        if (
+          (ev.kind === 'text' || ev.kind === 'thinking') &&
+          liveBuf?.sessionId === ev.sessionId
+        ) {
+          clearLiveTail()
+        }
         scheduleRefresh(ev.sessionId)
+        return
       }
+      absorbDelta(ev)
     })
 
     return () => {
@@ -160,6 +174,7 @@ export const useTelemetryStore = create<TelemetryStore>((set, get) => ({
 
   selectSession: async (sessionId) => {
     set({ selectedSessionId: sessionId })
+    clearLiveTail()
     if (!sessionId) {
       set({ selectedDetail: null })
       return
@@ -210,6 +225,78 @@ export const useTelemetryStore = create<TelemetryStore>((set, get) => ({
     }, 400)
   },
 }))
+
+// ---------------------------------------------------------------------------
+// Native-stream tail (Antigravity LS chunks, OpenCode SSE deltas)
+// ---------------------------------------------------------------------------
+
+interface TailBuf {
+  sessionId: string
+  deltaKey: string | null
+  thinking: string
+  text: string
+  source: string
+}
+
+let liveBuf: TailBuf | null = null
+let liveTimer: ReturnType<typeof setTimeout> | null = null
+
+const LIVE_TAIL_CAP = 20_000
+
+function scheduleLiveFlush() {
+  if (liveTimer) return
+  liveTimer = setTimeout(() => {
+    liveTimer = null
+    const buf = liveBuf
+    if (!buf) return
+    const tail: LiveTail = {
+      sessionId: buf.sessionId,
+      deltaKey: buf.deltaKey,
+      thinking: buf.thinking,
+      text: buf.text,
+      source: buf.source,
+      updatedAt: Date.now(),
+    }
+    useTelemetryStore.setState({ liveTail: tail })
+  }, 60)
+}
+
+function clearLiveTail() {
+  liveBuf = null
+  if (liveTimer) {
+    clearTimeout(liveTimer)
+    liveTimer = null
+  }
+  if (useTelemetryStore.getState().liveTail) {
+    useTelemetryStore.setState({ liveTail: null })
+  }
+}
+
+/** Accumulate one delta into the selected session's ephemeral tail. */
+function absorbDelta(ev: AgentEvent) {
+  if (ev.kind !== 'text' && ev.kind !== 'thinking') return
+  const activeId = useTelemetryStore.getState().selectedSessionId
+  if (!activeId || ev.sessionId !== activeId) return
+
+  if (!liveBuf || liveBuf.sessionId !== ev.sessionId) {
+    liveBuf = {
+      sessionId: ev.sessionId,
+      deltaKey: ev.deltaKey ?? null,
+      thinking: '',
+      text: '',
+      source: ev.source,
+    }
+  }
+  if (ev.deltaKey) liveBuf.deltaKey = ev.deltaKey
+  liveBuf.source = ev.source
+  const piece = ev.content ?? ''
+  if (ev.kind === 'thinking') {
+    liveBuf.thinking = (liveBuf.thinking + piece).slice(-LIVE_TAIL_CAP)
+  } else {
+    liveBuf.text = (liveBuf.text + piece).slice(-LIVE_TAIL_CAP)
+  }
+  scheduleLiveFlush()
+}
 
 function applyThemeClass(theme: 'dark' | 'light') {
   const root = document.documentElement

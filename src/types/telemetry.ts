@@ -36,6 +36,8 @@ export interface AgentEvent {
   toolName?: string | null
   toolCallId?: string | null
   isDelta: boolean
+  /** Groups deltas of the same upstream message (Antigravity messageId, …). */
+  deltaKey?: string | null
   isError: boolean
   model?: string | null
   inputTokens?: number | null
@@ -103,6 +105,10 @@ export interface AppSettings {
   autoStart: boolean
   minimizeToTray: boolean
   opencodeServerUrl: string
+  /** Subscribe to Antigravity's local language-server state stream. */
+  antigravityLiveStream: boolean
+  /** Manual override, e.g. `http://127.0.0.1:64503`; empty = auto-discover. */
+  antigravityLsAddress: string
 }
 
 export interface AdapterStatus {
@@ -116,6 +122,21 @@ export interface AdapterStatus {
   configPath: string
   watchPaths: string[]
   capabilities: string[]
+  /** Antigravity only: language-server live stream health. */
+  liveStreamActive: boolean
+  liveStreamEndpoint?: string | null
+  liveStreamConversations: number
+  liveStreamError?: string | null
+}
+
+/** Ephemeral tail of a native stream, accumulated client-side from deltas. */
+export interface LiveTail {
+  sessionId: string
+  deltaKey?: string | null
+  thinking: string
+  text: string
+  source: string
+  updatedAt: number
 }
 
 export interface AgentBreakdown {

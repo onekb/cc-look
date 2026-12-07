@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Brain,
@@ -17,9 +17,11 @@ import {
   formatElapsed,
   formatTokens,
   type AgentEvent,
+  type LiveTail,
   type SessionDetail,
 } from '@/types/telemetry'
 import { AgentBadge, StatusPill } from './AgentBadge'
+import { TypewriterText } from './TypewriterText'
 
 type TimelineItem =
   | { type: 'event'; event: AgentEvent }
@@ -220,15 +222,40 @@ function ToolPairRow({
 
 export function TimelineView({
   detail,
+  liveTail,
   onDelete,
   onCopySuccess,
 }: {
   detail: SessionDetail
+  /** Ephemeral in-flight text from a native stream (deltas), if any. */
+  liveTail?: LiveTail | null
   onDelete: (id: string) => void
   onCopySuccess: (msg: string) => void
 }) {
   const { summary, events } = detail
   const items = useMemo(() => groupTimelineEvents(events), [events])
+  const tail = liveTail && liveTail.sessionId === summary.id ? liveTail : null
+
+  // Auto-follow the stream unless the user scrolled up to read history.
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const userScrolledUpRef = useRef(false)
+
+  useEffect(() => {
+    userScrolledUpRef.current = false
+  }, [summary.id])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el || userScrolledUpRef.current) return
+    el.scrollTop = el.scrollHeight
+  }, [tail?.text, tail?.thinking, items.length])
+
+  const handleScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+    userScrolledUpRef.current = distance > 28
+  }
 
   const cacheHitRate =
     summary.inputTokens + summary.cacheReadTokens > 0
@@ -331,7 +358,11 @@ export function TimelineView({
       </div>
 
       {/* Editorial Conversation Stream */}
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-6 py-5"
+      >
         <div className="mx-auto max-w-3xl space-y-4">
           {items.length === 0 ? (
             <div className="py-16 text-center text-xs text-text-muted">
@@ -426,6 +457,46 @@ export function TimelineView({
                 </div>
               )
             })
+          )}
+
+          {/* In-flight native stream tail — rendered before the persisted
+              events catch up, so the timeline types along with the IDE. */}
+          {tail && (tail.thinking || tail.text) && (
+            <div className="space-y-4">
+              {tail.thinking && (
+                <div>
+                  <div className="flex items-center gap-2 py-1 font-mono text-[11px] text-amber-400/90">
+                    <Brain className="h-3.5 w-3.5" />
+                    <span className="font-medium">Thinking</span>
+                    <span className="text-[10px] text-text-muted">
+                      · {tail.thinking.length} chars
+                    </span>
+                    <Loader2 className="h-3 w-3 animate-spin text-amber-400/70" />
+                  </div>
+                  <div className="ml-2 mt-1 border-l-2 border-amber-500/30 pl-4 text-[12.5px] leading-relaxed italic whitespace-pre-wrap break-words text-text-secondary">
+                    {tail.thinking}
+                  </div>
+                </div>
+              )}
+
+              {tail.text && (
+                <div className="space-y-1.5 py-1">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] text-text-muted">
+                    <span className="flex items-center gap-1.5 text-emerald-400">
+                      <Sparkles className="h-3 w-3" />
+                      RESPONSE
+                      <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[9.5px] tracking-wider text-emerald-300 uppercase">
+                        streaming
+                      </span>
+                    </span>
+                    <span className="tabular-nums">{tail.text.length} chars</span>
+                  </div>
+                  <div className="whitespace-pre-wrap break-words text-[13.5px] leading-[1.7] text-text-primary">
+                    <TypewriterText text={tail.text} instant active />
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

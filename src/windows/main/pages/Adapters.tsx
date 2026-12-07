@@ -109,6 +109,30 @@ export function Adapters() {
                             · 监听中
                           </span>
                         )}
+                        {adapter.liveStreamActive && (
+                          <span
+                            className="font-mono text-[10px] text-emerald-400"
+                            title={
+                              adapter.liveStreamError ??
+                              adapter.liveStreamEndpoint ??
+                              undefined
+                            }
+                          >
+                            · 实时流
+                            {adapter.liveStreamEndpoint
+                              ? ` ${adapter.liveStreamEndpoint.replace(/^https?:\/\//, '')}`
+                              : ''}
+                            {` · ${adapter.liveStreamConversations} 会话`}
+                          </span>
+                        )}
+                        {!adapter.liveStreamActive && adapter.liveStreamError && (
+                          <span
+                            className="font-mono text-[10px] text-amber-400/80"
+                            title={adapter.liveStreamError}
+                          >
+                            · 流异常
+                          </span>
+                        )}
                       </div>
 
                       <p className="mt-1.5 text-xs text-text-secondary">

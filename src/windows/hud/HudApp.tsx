@@ -17,7 +17,7 @@ import {
   type HudCardSnapshot,
   type SessionStatus,
 } from '@/types/telemetry'
-import { TypewriterText } from './TypewriterText'
+import { TypewriterText } from '@/components/TypewriterText'
 
 /** Isolated leaf timer updated at 100ms via direct DOM write (zero React re-renders) */
 const ElapsedTimer = memo(function ElapsedTimer({

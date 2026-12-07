@@ -239,6 +239,42 @@ export function Settings() {
                 />
               </div>
 
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div>
+                  <div className="text-[13px] font-medium text-text-primary">
+                    Antigravity 实时流
+                  </div>
+                  <div className="text-[11px] text-text-muted">
+                    直连本地 language server 的状态流，逐字同步 IDE 输出
+                  </div>
+                </div>
+                <Toggle
+                  checked={form.antigravityLiveStream}
+                  onChange={(v) => patchAndSave({ antigravityLiveStream: v })}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div>
+                  <div className="text-[13px] font-medium text-text-primary">
+                    Antigravity LS 地址
+                  </div>
+                  <div className="text-[11px] text-text-muted">
+                    留空则自动发现 daemon/hub_*.json
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  placeholder="自动发现"
+                  value={form.antigravityLsAddress}
+                  onChange={(e) =>
+                    setForm({ ...form, antigravityLsAddress: e.target.value })
+                  }
+                  onBlur={() => updateSettings(form)}
+                  className="w-56 rounded-lg border border-line bg-bg-base px-2.5 py-1 font-mono text-xs text-text-primary placeholder:text-text-muted/60 focus:border-amber-500/50 focus:outline-none"
+                />
+              </div>
+
               <div className="flex items-center justify-between px-4 py-3">
                 <div>
                   <div className="text-[13px] font-medium text-text-primary">

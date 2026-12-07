@@ -26,6 +26,7 @@ export function LiveMonitor() {
     adapters,
     selectedSessionId,
     selectedDetail,
+    liveTail,
     agentFilter,
     searchQuery,
     setAgentFilter,
@@ -39,7 +40,9 @@ export function LiveMonitor() {
   const activeCards = hudCards.filter(
     (c) => c.status !== 'completed' && c.status !== 'idle'
   )
-  const watchedCount = adapters.filter((a) => a.watcherActive || a.hookInstalled).length
+  const watchedCount = adapters.filter(
+    (a) => a.watcherActive || a.hookInstalled || a.liveStreamActive
+  ).length
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -215,6 +218,7 @@ export function LiveMonitor() {
           {selectedDetail ? (
             <TimelineView
               detail={selectedDetail}
+              liveTail={liveTail}
               onDelete={deleteSession}
               onCopySuccess={(msg) => showToast(msg)}
             />
